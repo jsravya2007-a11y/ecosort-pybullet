@@ -4,7 +4,7 @@ EcoSort simulates a conveyor-belt sorting cell that reads noisy sensor data, cla
 
 ## Run it in your browser
 
-**[Open the live browser demo](https://sravya.github.io/ecosort-pybullet/)**
+**[Open the live browser demo](https://jsravya2007-a11y.github.io/ecosort-pybullet/)**
 
 The demo starts automatically and also lets you choose the item count, bin capacity, and random seed. It runs as a static page; no Python install is needed.
 
