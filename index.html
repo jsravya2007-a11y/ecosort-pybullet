@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1830">
+  <title>EcoSort — AI waste sorting demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1220;
+      --panel: #111d30;
+      --panel-raised: #17263d;
+      --line: #263752;
+      --text: #edf4ff;
+      --muted: #9aacc5;
+      --green: #63d69a;
+      --blue: #70b7ff;
+      --amber: #ffca6a;
+      --red: #ff7b83;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 50% -20%, #1b3150 0, var(--bg) 60%);
+      color: var(--text);
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    button, input { font: inherit; }
+    button {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #1a2a42;
+      color: var(--text);
+      padding: 9px 13px;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #243b5b; }
+    button:disabled { cursor: wait; opacity: .6; }
+    button.primary { border-color: #228b63; background: #16764e; font-weight: 700; }
+    button.primary:hover:not(:disabled) { background: #1d9062; }
+
+    .page { width: min(1440px, 100%); margin: 0 auto; padding: 26px; }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .brand-icon {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border: 1px solid #2d7057;
+      border-radius: 14px;
+      background: #153b32;
+      font-size: 25px;
+    }
+    h1 { margin: 0; font-size: clamp(22px, 3vw, 30px); letter-spacing: -.03em; }
+    .subtitle { margin: 2px 0 0; color: var(--muted); }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+
+    .controls, .panel, .stat {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--panel) 95%, transparent);
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 12px;
+      padding: 14px;
+      margin-bottom: 15px;
+    }
+    .field { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+    .field input {
+      width: 98px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #0d1728;
+      color: var(--text);
+      padding: 8px 10px;
+    }
+    #status { margin-left: auto; color: var(--muted); }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 15px;
+    }
+    .stat { min-height: 89px; padding: 13px 15px; }
+    .stat-label { color: var(--muted); font-size: 12px; }
+    .stat-value { margin-top: 5px; font-size: clamp(20px, 2.4vw, 27px); font-weight: 750; letter-spacing: -.03em; }
+    .green { color: var(--green); }
+    .blue { color: var(--blue); }
+    .amber { color: var(--amber); }
+
+    .main-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(310px, .85fr); gap: 15px; }
+    .panel { overflow: hidden; }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 17px;
+      border-bottom: 1px solid var(--line);
+    }
+    h2 { margin: 0; font-size: 15px; }
+    .panel-note { color: var(--muted); font-size: 12px; }
+
+    .scene-wrap { padding: 12px; }
+    #scene { display: block; width: 100%; height: auto; border-radius: 10px; background: #101b2c; }
+    .floor { fill: #15243a; }
+    .belt { fill: #27364b; stroke: #51637a; stroke-width: 2; }
+    .belt-line { stroke: #e7bb55; stroke-width: 3; stroke-dasharray: 11 12; animation: belt 1s linear infinite; }
+    @keyframes belt { to { stroke-dashoffset: -23; } }
+    .station { fill: #192b42; stroke: #536b88; stroke-width: 2; }
+    .bin { fill: #17283e; stroke: var(--bin-color); stroke-width: 3; }
+    .bin-label { fill: #dce8f8; font: 11px system-ui, sans-serif; text-anchor: middle; }
+    .small-label { fill: #91a6c2; font: 11px system-ui, sans-serif; }
+    .robot-base { fill: #326b8b; stroke: #8dd5ff; stroke-width: 2; }
+    .robot-arm { fill: none; stroke: #70b7ff; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+    .robot-joint { fill: #d7efff; stroke: #26749b; stroke-width: 4; }
+    #item { transition: transform .42s cubic-bezier(.2,.8,.2,1); }
+    #itemText { font-size: 23px; text-anchor: middle; dominant-baseline: central; }
+    #beam { stroke: #6de8c1; stroke-width: 2; stroke-dasharray: 5 5; opacity: 0; }
+    .scanning #beam { opacity: .95; animation: scan .45s linear infinite; }
+    @keyframes scan { to { stroke-dashoffset: -10; } }
+
+    .current {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 18px;
+      padding: 13px 17px 16px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .current strong { color: var(--text); font-weight: 600; }
+
+    .bins { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; padding: 13px; }
+    .bin-card {
+      min-width: 0;
+      padding: 11px;
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--bin-color);
+      border-radius: 10px;
+      background: #0e1929;
+    }
+    .bin-top { display: flex; justify-content: space-between; gap: 8px; }
+    .bin-name { font-weight: 700; font-size: 12px; }
+    .bin-count { color: var(--muted); font-size: 12px; }
+    .bin-meta { margin-top: 5px; color: var(--muted); font-size: 11px; }
+    .meter { height: 4px; margin-top: 8px; border-radius: 9px; background: #2b3a50; overflow: hidden; }
+    .meter span { display: block; height: 100%; width: 0; background: var(--bin-color); transition: width .25s; }
+
+    .lower-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 15px; margin-top: 15px; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 9px 12px; border-bottom: 1px solid #202f45; text-align: left; white-space: nowrap; }
+    th { color: var(--muted); font-size: 11px; font-weight: 600; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .log { display: grid; gap: 7px; max-height: 235px; overflow: auto; padding: 12px 15px; }
+    .log-line { display: grid; grid-template-columns: 43px 1fr; gap: 8px; color: #b7c5d8; font-size: 12px; }
+    .log-time { color: #758ba8; font-variant-numeric: tabular-nums; }
+    .log-line.ok { color: var(--green); }
+    .log-line.warn { color: var(--amber); }
+    .log-line.bad { color: var(--red); }
+    .footnote { margin: 16px 2px 0; color: #8193aa; font-size: 11px; }
+    .empty { color: var(--muted); padding: 14px; font-size: 13px; }
+
+    @media (max-width: 900px) {
+      .main-grid { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 620px) {
+      .page { padding: 16px 12px; }
+      header { align-items: flex-start; }
+      .live-pill { font-size: 11px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .stat { min-height: 76px; padding: 10px 12px; }
+      .lower-grid { grid-template-columns: 1fr; }
+      #status { flex-basis: 100%; margin-left: 0; }
+      .scene-wrap { padding: 6px; }
+      .current { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">♻</div>
+        <div>
+          <h1>EcoSort <span style="color:#70b7ff">/</span> AI sorting cell</h1>
+          <p class="subtitle">Sensor fusion · k-NN classification · robotic pick-and-place</p>
+        </div>
+      </div>
+      <div class="live-pill"><span class="live-dot"></span><span id="runState">Browser demo</span></div>
+    </header>
+
+    <section class="controls" aria-label="Simulation controls">
+      <label class="field">Items <input id="itemsInput" type="number" min="1" max="60" value="12"></label>
+      <label class="field">Bin capacity <input id="capacityInput" type="number" min="1" max="5" value="4"></label>
+      <label class="field">Seed <input id="seedInput" type="number" value="7"></label>
+      <button id="runButton" class="primary">Run simulation</button>
+      <button id="stopButton" disabled>Stop</button>
+      <button id="csvButton">Download CSV</button>
+      <span id="status" role="status">Starting demo…</span>
+    </section>
+
+    <section class="stats" aria-label="Simulation totals">
+      <div class="stat"><div class="stat-label">Items sorted</div><div class="stat-value" id="statItems">0</div></div>
+      <div class="stat"><div class="stat-label">Correctly sorted</div><div class="stat-value green" id="statAccuracy">—</div></div>
+      <div class="stat"><div class="stat-label">Waste weighed</div><div class="stat-value blue" id="statWeight">0 g</div></div>
+      <div class="stat"><div class="stat-label">Needs human check</div><div class="stat-value amber" id="statRejects">0</div></div>
+      <div class="stat"><div class="stat-label">Approx. CO₂e avoided</div><div class="stat-value green" id="statCo2">0 g</div></div>
+    </section>
+
+    <div class="main-grid">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Sorting cell</h2>
+          <span class="panel-note">Conveyor → sensor gate → pick-and-place → bins</span>
+        </div>
+        <div class="scene-wrap">
+          <svg id="scene" viewBox="0 0 960 420" role="img" aria-label="Animated waste sorting line">
+            <rect class="floor" x="0" y="0" width="960" height="420" rx="10"/>
+            <rect class="belt" x="22" y="166" width="422" height="70" rx="9"/>
+            <line class="belt-line" x1="38" y1="201" x2="428" y2="201"/>
+            <text class="small-label" x="30" y="257">CONVEYOR</text>
+            <rect class="station" x="291" y="119" width="13" height="95" rx="5"/>
+            <rect class="station" x="353" y="119" width="13" height="95" rx="5"/>
+            <path d="M296 126 Q330 83 361 126" fill="none" stroke="#7186a1" stroke-width="8"/>
+            <circle cx="329" cy="130" r="8" fill="#6de8c1"/>
+            <text class="small-label" x="297" y="105">SENSOR GATE</text>
+            <line id="beam" x1="329" y1="138" x2="329" y2="195"/>
+            <g aria-label="robot arm">
+              <path class="robot-arm" id="armPath" d="M452 342 L470 296 L490 260"/>
+              <circle class="robot-base" cx="452" cy="352" r="24"/>
+              <circle class="robot-joint" id="joint1" cx="470" cy="296" r="10"/>
+              <circle class="robot-joint" id="joint2" cx="490" cy="260" r="9"/>
+              <text class="small-label" x="422" y="391">ROBOT ARM</text>
+            </g>
+            <g id="bins"></g>
+            <g id="item" transform="translate(55 200)">
+              <circle r="19" fill="#253751" stroke="#d7e5f7" stroke-width="2"/>
+              <text id="itemText" y="1">♻</text>
+            </g>
+            <text class="small-label" x="20" y="32">LIVE SORTING VIEW</text>
+          </svg>
+        </div>
+        <div class="current" aria-live="polite">
+          <div>Current item: <strong id="currentItem">Waiting…</strong></div>
+          <div>AI decision: <strong id="currentDecision">—</strong></div>
+          <div>Sensor readings: <strong id="currentSensors">—</strong></div>
+          <div>Action: <strong id="currentAction">—</strong></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Bins</h2><span class="panel-note">Live fill · purity · collections</span></div>
+        <div class="bins" id="binCards"></div>
+      </section>
+    </div>
+
+    <div class="lower-grid">
+      <section class="panel">
+        <div class="panel-head"><h2>Recent items</h2><span class="panel-note">Truth vs. AI destination</span></div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>#</th><th>Item</th><th>Truth</th><th>AI</th><th>Confidence</th><th>Bin</th><th>Result</th></tr></thead>
+            <tbody id="itemRows"><tr><td class="empty" colspan="7">The demo will start automatically.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Activity log</h2><span class="panel-note">Live output</span></div>
+        <div class="log" id="log" aria-live="polite"><div class="empty">Preparing the sensor classifier…</div></div>
+      </section>
+    </div>
+
+    <p class="footnote">Browser demo: uses the project’s sensor model and weighted k-NN logic with an illustrative web animation. The original <code>project.py</code> remains the full PyBullet rigid-body simulation; its arm physics and URDF scene run locally, not inside GitHub Pages.</p>
+  </main>
+
+  <script>
+    "use strict";
+
+    const classes = ["organic", "plastic", "metal", "paper", "mixed"];
+    const bins = [...classes, "reject"];
+    const titles = { organic: "ORGANIC", plastic: "PLASTIC", metal: "METAL", paper: "PAPER", mixed: "MIXED", reject: "UNSURE" };
+    const colors = { organic: "#48c774", plastic: "#4f91ff", metal: "#aeb7c5", paper: "#f0c75e", mixed: "#b783ed", reject: "#f07178" };
+    const co2Factor = { organic: 0.4, plastic: 1.5, metal: 4.0, paper: 0.9, mixed: 0.3 };
+    const sensor = {
+      organic: { moist: 0.80, ind: 0.02, weight: [120, 40] },
+      plastic: { moist: 0.05, ind: 0.02, weight: [40, 15] },
+      metal: { moist: 0.03, ind: 0.95, weight: [130, 30] },
+      paper: { moist: 0.20, ind: 0.02, weight: [30, 10] },
+      mixed: { moist: 0.50, ind: 0.30, weight: [70, 25] }
+    };
+    const variants = {
+      organic: [{ name: "Apple", rgb: [.80, .15, .15], emoji: "🍎" }, { name: "Banana peel", rgb: [.90, .80, .25], emoji: "🍌" }],
+      plastic: [{ name: "PET bottle", rgb: [.20, .50, .90], emoji: "🧴" }, { name: "Plastic cup", rgb: [.90, .20, .20], emoji: "🥤" }],
+      metal: [{ name: "Soda can", rgb: [.72, .72, .75], emoji: "🥫" }, { name: "Tin can", rgb: [.65, .60, .55], emoji: "🥫" }],
+      paper: [{ name: "Crumpled paper", rgb: [.90, .90, .88], emoji: "📄" }, { name: "Cardboard box", rgb: [.72, .55, .35], emoji: "📦" }],
+      mixed: [{ name: "Juice carton", rgb: [.95, .60, .20], emoji: "🧃" }, { name: "Greasy pizza box", rgb: [.60, .45, .30], emoji: "🍕" }]
+    };
+    const weights = [1, 1, 1, 1.5, 2, 1];
+    const $ = (id) => document.getElementById(id);
+    const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+    let random = Math.random;
+    let training = [];
+    let rows = [];
+    let stats;
+    let binState;
+    let stopRequested = false;
+    let running = false;
+
+    function seeded(seed) {
+      let state = (Number(seed) >>> 0) || 1;
+      return () => {
+        state ^= state << 13;
+        state ^= state >>> 17;
+        state ^= state << 5;
+        return (state >>> 0) / 4294967296;
+      };
+    }
+
+    function gaussian(mean, sd) {
+      const u = Math.max(random(), 1e-12);
+      const v = random();
+      return mean + sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    }
+
+    function clamp(value) { return Math.max(0, Math.min(1, value)); }
+
+    function readSensors(material, rgb, dirty) {
+      const profile = sensor[material];
+      const values = rgb.map(value => clamp(value + gaussian(0, .08)));
+      const moisture = clamp(profile.moist + (dirty ? .4 : 0) + gaussian(0, .10));
+      const metal = clamp(profile.ind + gaussian(0, .08));
+      const weight = Math.max(8, gaussian(profile.weight[0], profile.weight[1]));
+      return { features: [...values, moisture, metal, weight / 300], weight };
+    }
+
+    function makeTrainingData() {
+      training = [];
+      classes.forEach((material, label) => {
+        variants[material].forEach(variant => {
+          for (let i = 0; i < 80; i++) {
+            const canBeDirty = ["plastic", "metal", "paper"].includes(material);
+            const sample = readSensors(material, variant.rgb, canBeDirty && random() < .15);
+            training.push({ x: sample.features.map((value, j) => value * weights[j]), label });
+          }
+        });
+      });
+    }
+
+    function predict(features) {
+      const nearest = training.map(sample => ({
+        distance: Math.sqrt(sample.x.reduce((sum, value, i) => sum + (value - features[i] * weights[i]) ** 2, 0)),
+        label: sample.label
+      })).sort((a, b) => a.distance - b.distance).slice(0, 7);
+      const votes = Array(classes.length).fill(0);
+      nearest.forEach(sample => votes[sample.label]++);
+      const best = votes.indexOf(Math.max(...votes));
+      return { material: classes[best], confidence: votes[best] / 7 };
+    }
+
+    function setupBins(capacity) {
+      binState = Object.fromEntries(bins.map(name => [name, { contents: [], total: [], collected: 0, collectedWeight: 0 }]));
+      $("binCards").innerHTML = bins.map(name => `
+        <div class="bin-card" style="--bin-color:${colors[name]}">
+          <div class="bin-top"><span class="bin-name">${titles[name]}</span><span class="bin-count" id="count-${name}">0 / ${capacity}</span></div>
+          <div class="bin-meta" id="meta-${name}">0 g · purity —</div>
+          <div class="meter"><span id="meter-${name}"></span></div>
+        </div>`).join("");
+      const svgBins = $("scene").querySelector("#bins");
+      svgBins.innerHTML = bins.map((name, index) => {
+        const x = 570 + (index % 3) * 124;
+        const y = index < 3 ? 92 : 276;
+        return `<g transform="translate(${x} ${y})">
+          <rect class="bin" style="--bin-color:${colors[name]}" x="-44" y="-35" width="88" height="70" rx="8"/>
+          <rect x="-33" y="-23" width="66" height="8" rx="4" fill="#293d56"/>
+          <rect id="svgFill-${name}" x="-33" y="-23" width="0" height="8" rx="4" fill="${colors[name]}"/>
+          <text class="bin-label" y="0">${titles[name]}</text>
+          <text class="bin-label" id="svgCount-${name}" y="19" style="fill:#91a6c2">0 / ${capacity}</text>
+        </g>`;
+      }).join("");
+    }
+
+    function resetData(seed, capacity) {
+      random = seeded(seed);
+      makeTrainingData();
+      rows = [];
+      stats = { totalWeight: 0, correctWeight: 0, wrong: 0, rejects: 0, correct: 0, co2: 0 };
+      setupBins(capacity);
+      $("itemRows").innerHTML = "";
+      $("log").innerHTML = "";
+      $("statItems").textContent = "0";
+      $("statAccuracy").textContent = "—";
+      $("statWeight").textContent = "0 g";
+      $("statRejects").textContent = "0";
+      $("statCo2").textContent = "0 g";
+      $("currentItem").textContent = "Waiting…";
+      $("currentDecision").textContent = "—";
+      $("currentSensors").textContent = "—";
+      $("currentAction").textContent = "—";
+      setItem(55, 200, "♻");
+      updateBins(capacity);
+    }
+
+    function setItem(x, y, emoji) {
+      $("item").setAttribute("transform", `translate(${x} ${y})`);
+      $("itemText").textContent = emoji;
+    }
+
+    function addLog(message, kind = "") {
+      const line = document.createElement("div");
+      line.className = `log-line ${kind}`;
+      const time = document.createElement("span");
+      time.className = "log-time";
+      time.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      const text = document.createElement("span");
+      text.textContent = message;
+      line.append(time, text);
+      $("log").prepend(line);
+    }
+
+    function updateSummary() {
+      const count = rows.length;
+      $("statItems").textContent = String(count);
+      $("statAccuracy").textContent = count ? `${Math.round(stats.correct * 100 / count)}%` : "—";
+      $("statWeight").textContent = `${Math.round(stats.totalWeight)} g`;
+      $("statRejects").textContent = String(stats.rejects);
+      $("statCo2").textContent = `${Math.round(stats.co2 * 1000)} g`;
+    }
+
+    function updateBins(capacity) {
+      bins.forEach(name => {
+        const bin = binState[name];
+        const contents = bin.contents;
+        const weight = contents.reduce((sum, item) => sum + item.weight, 0);
+        const purity = name === "reject" || !bin.total.length ? null :
+          Math.round(bin.total.filter(item => item.truth === name).length * 100 / bin.total.length);
+        const countText = `${contents.length} / ${capacity}`;
+        const svgCount = $(`svgCount-${name}`);
+        if (svgCount) svgCount.textContent = countText;
+        $(`count-${name}`).textContent = countText;
+        $(`meta-${name}`).textContent = `${Math.round(weight)} g · purity ${purity === null ? "—" : `${purity}%`}` +
+          (bin.collected ? ` · ${bin.collected} collected` : "");
+        $(`meter-${name}`).style.width = `${Math.min(100, contents.length * 100 / capacity)}%`;
+        $(`svgFill-${name}`).setAttribute("width", `${66 * contents.length / capacity}`);
+      });
+    }
+
+    function showRow(row) {
+      const tr = document.createElement("tr");
+      [row.n, row.item, row.truth, row.prediction, `${Math.round(row.confidence * 100)}%`, titles[row.target],
+        row.target === row.truth ? "Correct" : row.target === "reject" ? "Human check" : "Misplaced"].forEach(value => {
+        const td = document.createElement("td");
+        td.textContent = String(value);
+        tr.append(td);
+      });
+      $("itemRows").prepend(tr);
+      while ($("itemRows").children.length > 12) $("itemRows").lastElementChild.remove();
+    }
+
+    async function animateItem(targetIndex, material, target) {
+      $("scene").classList.add("scanning");
+      setItem(329, 200, material.emoji);
+      $("currentAction").textContent = "Scanning at sensor gate";
+      await delay(240);
+      $("scene").classList.remove("scanning");
+      $("currentAction").textContent = `Pick → ${titles[target]} bin`;
+      const binX = 570 + (targetIndex % 3) * 124;
+      const binY = targetIndex < 3 ? 92 : 276;
+      $("armPath").setAttribute("d", `M452 342 L470 296 L505 245 L${binX - 18} ${binY + 45}`);
+      $("joint2").setAttribute("cx", String(binX - 18));
+      $("joint2").setAttribute("cy", String(binY + 45));
+      setItem(binX, binY, material.emoji);
+      await delay(260);
+      setItem(55, 200, "♻");
+      $("armPath").setAttribute("d", "M452 342 L470 296 L490 260");
+      $("joint2").setAttribute("cx", "490");
+      $("joint2").setAttribute("cy", "260");
+    }
+
+    async function processOne(n, capacity) {
+      const truth = ["organic", "plastic", "metal", "paper", "mixed"][weightedIndex([.2, .22, .2, .2, .18])];
+      const material = variants[truth][Math.floor(random() * variants[truth].length)];
+      const dirty = ["plastic", "metal", "paper"].includes(truth) && random() < .15;
+      const reading = readSensors(truth, material.rgb, dirty);
+      const result = predict(reading.features);
+      const target = result.confidence >= .6 ? result.material : "reject";
+      const row = { n, item: material.name + (dirty ? " (dirty)" : ""), truth, prediction: result.material,
+        confidence: result.confidence, target, weight: reading.weight };
+      $("currentItem").textContent = row.item;
+      $("currentDecision").textContent = `${result.material} (${Math.round(result.confidence * 100)}%)`;
+      $("currentSensors").textContent = `moisture ${reading.features[3].toFixed(2)} · metal ${reading.features[4].toFixed(2)} · ${Math.round(reading.weight)} g`;
+      $("status").textContent = `Item ${n}: scanning and sorting…`;
+      addLog(`Item ${n}: ${row.item} weighs ${Math.round(reading.weight)} g`);
+      if (target === "reject") {
+        stats.rejects++;
+        addLog(`Low confidence (${Math.round(result.confidence * 100)}%): sent for human check`, "warn");
+      } else if (target === truth) {
+        stats.correct++;
+        stats.correctWeight += reading.weight;
+        stats.co2 += co2Factor[truth] * reading.weight / 1000;
+        addLog(`Correctly sorted into ${titles[target]}`, "ok");
+      } else {
+        stats.wrong++;
+        addLog(`Mis-sorted: ${truth} item went to ${titles[target]}`, "bad");
+      }
+      stats.totalWeight += reading.weight;
+      rows.push(row);
+      showRow(row);
+
+      const bin = binState[target];
+      bin.contents.push({ truth, weight: reading.weight });
+      bin.total.push({ truth, weight: reading.weight });
+      if (bin.contents.length >= capacity) {
+        const batchWeight = bin.contents.reduce((sum, item) => sum + item.weight, 0);
+        bin.collected++;
+        bin.collectedWeight += batchWeight;
+        bin.contents = [];
+        addLog(`${titles[target]} bin collected · ${Math.round(batchWeight)} g`, "warn");
+      }
+      updateBins(capacity);
+      updateSummary();
+      await animateItem(bins.indexOf(target), material, target);
+    }
+
+    function weightedIndex(values) {
+      const draw = random();
+      let total = 0;
+      for (let i = 0; i < values.length; i++) {
+        total += values[i];
+        if (draw < total) return i;
+      }
+      return values.length - 1;
+    }
+
+    async function runSimulation() {
+      if (running) return;
+      running = true;
+      stopRequested = false;
+      const total = Math.max(1, Math.min(60, Number($("itemsInput").value) || 12));
+      const capacity = Math.max(1, Math.min(5, Number($("capacityInput").value) || 4));
+      const seed = Number($("seedInput").value) || 7;
+      $("itemsInput").value = String(total);
+      $("capacityInput").value = String(capacity);
+      $("runButton").disabled = true;
+      $("stopButton").disabled = false;
+      $("runState").textContent = "Running";
+      resetData(seed, capacity);
+      addLog(`Starting ${total}-item run · seed ${seed}`);
+      for (let n = 1; n <= total && !stopRequested; n++) {
+        await processOne(n, capacity);
+        await delay(120);
+      }
+      running = false;
+      $("runButton").disabled = false;
+      $("stopButton").disabled = true;
+      $("runState").textContent = "Browser demo";
+      const done = rows.length;
+      $("status").textContent = stopRequested ? `Stopped after ${done} item${done === 1 ? "" : "s"}.` :
+        `Complete · ${done} item${done === 1 ? "" : "s"} processed.`;
+      addLog(`Run complete · ${done} items · ${Math.round(stats.totalWeight)} g weighed`);
+    }
+
+    $("runButton").addEventListener("click", runSimulation);
+    $("stopButton").addEventListener("click", () => { stopRequested = true; $("status").textContent = "Stopping after current item…"; });
+    $("csvButton").addEventListener("click", () => {
+      const header = ["n", "item", "truth", "ai_pred", "confidence", "bin", "correct", "weight_g"];
+      const lines = rows.map(row => [row.n, row.item, row.truth, row.prediction, row.confidence.toFixed(2), row.target,
+        Number(row.target === row.truth), Math.round(row.weight)].map(value => `"${String(value).replaceAll('"', '""')}"`).join(","));
+      const blob = new Blob([[header.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "ecosort_log.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+
+    resetData(7, 4);
+    runSimulation();
+  </script>
+</body>
+</html>
